@@ -146,6 +146,13 @@
             background-color: #444;
             color: #fff;
         }
+
+        .tracker-id {
+            margin-top: 20px;
+            font-size: 0.8rem;
+            color: #555;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
@@ -170,11 +177,24 @@
             <div class="progress-bar-container">
                 <div class="progress-bar" id="progress-bar"></div>
             </div>
-            <button id="reset-btn" class="reset-btn">Reset Progress Bar</button>
+            <button id="reset-btn" class="reset-btn">Reset Week's Progress</button>
         </div>
+        <p class="tracker-id" id="tracker-id"></p>
     </div>
 
     <script>
+        // Get unique ID from URL search parameters to separate trackers
+        const params = new URLSearchParams(window.location.search);
+        let trackerId = params.get('id');
+
+        // If no ID is provided, generate a random one to prevent conflicts
+        if (!trackerId) {
+            trackerId = crypto.randomUUID();
+        }
+
+        // Display the unique ID for debugging purposes
+        document.getElementById('tracker-id').textContent = `Tracker ID: ${trackerId}`;
+
         const calendarGrid = document.getElementById('calendar-grid');
         const currentMonthDisplay = document.getElementById('current-month');
         const prevBtn = document.getElementById('prev-btn');
@@ -184,7 +204,8 @@
         
         let currentDate = new Date();
 
-        const dataKey = 'trackedDates';
+        // Use the unique ID to create a specific localStorage key for this calendar
+        const dataKey = `trackedDates_${trackerId}`;
         let trackedDates = JSON.parse(localStorage.getItem(dataKey)) || [];
 
         function saveDates() {
@@ -227,7 +248,19 @@
         }
 
         function resetProgressBar() {
-            progressBar.style.width = '0%';
+            const today = new Date();
+            const startOfWeek = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (today.getDay() === 0 ? 6 : today.getDay() - 1));
+            
+            // Filter out the dates from the current week
+            const datesToKeep = trackedDates.filter(dateStr => {
+                const date = new Date(dateStr);
+                const isThisWeek = date >= startOfWeek && date <= today;
+                return !isThisWeek;
+            });
+            
+            trackedDates = datesToKeep;
+            saveDates();
+            renderCalendar();
         }
 
         function renderCalendar() {
@@ -290,4 +323,3 @@
     </script>
 </body>
 </html>
-
