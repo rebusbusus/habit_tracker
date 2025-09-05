@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dark Academia Mini Calendar</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;700&display=swap');
+
+        body {
+            background-color: #1c1c1c;
+            color: #d4d4d4;
+            font-family: 'Cormorant Garamond', serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .calendar-container {
+            width: 100%;
+            max-width: 400px;
+            padding: 30px;
+            background-color: #242424;
+            border: 1px solid #3a3a3a;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+        }
+
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .calendar-header h2 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin: 0;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+        }
+
+        .calendar-header button {
+            background: none;
+            border: none;
+            color: #b0b0b0;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 5px 10px;
+            transition: color 0.2s ease;
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.1);
+        }
+
+        .calendar-header button:hover {
+            color: #d4d4d4;
+        }
+
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+            text-align: center;
+            font-weight: 700;
+            color: #888;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+        }
+
+        .day {
+            aspect-ratio: 1 / 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            cursor: pointer;
+            border-radius: 50%;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .day:hover:not(.empty-day) {
+            transform: scale(1.1);
+            background-color: #333;
+        }
+        
+        .empty-day {
+            opacity: 0;
+            cursor: default;
+        }
+        
+        .day.tracked {
+            background-color: #6a4f4f; /* A reddish, old-book color */
+            color: #fff;
+            border: 1px solid #8e6d6d;
+        }
+
+        .day.today {
+            border: 2px solid #a8a8a8;
+            font-weight: bold;
+        }
+        
+        .progress-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 20px;
+        }
+        
+        .progress-bar-container {
+            width: 100%;
+            background-color: #2e2e2e;
+            border-radius: 50px;
+            height: 20px;
+            overflow: hidden;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #6a4f4f, #8e6d6d);
+            transition: width 0.4s ease-in-out;
+        }
+
+        .reset-btn {
+            margin-top: 15px;
+            padding: 8px 16px;
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1rem;
+            background-color: #383838;
+            color: #d4d4d4;
+            border: 1px solid #555;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .reset-btn:hover {
+            background-color: #444;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="calendar-container">
+        <div class="calendar-header">
+            <button id="prev-btn">&lt;</button>
+            <h2 id="current-month"></h2>
+            <button id="next-btn">&gt;</button>
+        </div>
+        <div class="weekdays">
+            <span>Mo</span>
+            <span>Tu</span>
+            <span>We</span>
+            <span>Th</span>
+            <span>Fr</span>
+            <span>Sa</span>
+            <span>Su</span>
+        </div>
+        <div class="calendar-grid" id="calendar-grid"></div>
+
+        <div class="progress-section">
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progress-bar"></div>
+            </div>
+            <button id="reset-btn" class="reset-btn">Reset Progress Bar</button>
+        </div>
+    </div>
+
+    <script>
+        const calendarGrid = document.getElementById('calendar-grid');
+        const currentMonthDisplay = document.getElementById('current-month');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const progressBar = document.getElementById('progress-bar');
+        const resetBtn = document.getElementById('reset-btn');
+        
+        let currentDate = new Date();
+
+        const dataKey = 'trackedDates';
+        let trackedDates = JSON.parse(localStorage.getItem(dataKey)) || [];
+
+        function saveDates() {
+            localStorage.setItem(dataKey, JSON.stringify(trackedDates));
+        }
+
+        function isDateTracked(date) {
+            const dateStr = date.toISOString().split('T')[0];
+            return trackedDates.includes(dateStr);
+        }
+
+        function toggleDate(date) {
+            const dateStr = date.toISOString().split('T')[0];
+            const index = trackedDates.indexOf(dateStr);
+            if (index > -1) {
+                trackedDates.splice(index, 1);
+            } else {
+                trackedDates.push(dateStr);
+            }
+            saveDates();
+            renderCalendar();
+        }
+
+        function updateProgressBar() {
+            const today = new Date();
+            // Start of the week is Monday
+            const startOfWeek = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (today.getDay() === 0 ? 6 : today.getDay() - 1));
+            
+            let trackedInWeek = 0;
+            for (let i = 0; i < 7; i++) {
+                const date = new Date(startOfWeek);
+                date.setDate(startOfWeek.getDate() + i);
+                if (isDateTracked(date)) {
+                    trackedInWeek++;
+                }
+            }
+            
+            const progress = (trackedInWeek / 7) * 100;
+            progressBar.style.width = `${progress}%`;
+        }
+
+        function resetProgressBar() {
+            progressBar.style.width = '0%';
+        }
+
+        function renderCalendar() {
+            calendarGrid.innerHTML = '';
+            
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            
+            currentMonthDisplay.textContent = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(currentDate);
+
+            const firstDayOfMonth = new Date(year, month, 1);
+            const lastDayOfMonth = new Date(year, month + 1, 0);
+            
+            // Adjust to make Monday the first day of the week
+            const startingDayOfWeek = (firstDayOfMonth.getDay() + 6) % 7;
+            
+            // Render empty days
+            for (let i = 0; i < startingDayOfWeek; i++) {
+                const emptyDay = document.createElement('div');
+                emptyDay.classList.add('day', 'empty-day');
+                calendarGrid.appendChild(emptyDay);
+            }
+
+            // Render actual days
+            for (let i = 1; i <= lastDayOfMonth.getDate(); i++) {
+                const day = document.createElement('div');
+                day.classList.add('day');
+                day.textContent = i;
+                
+                const dayDate = new Date(year, month, i);
+
+                if (isDateTracked(dayDate)) {
+                    day.classList.add('tracked');
+                }
+
+                if (dayDate.toDateString() === new Date().toDateString()) {
+                    day.classList.add('today');
+                }
+
+                day.addEventListener('click', () => toggleDate(dayDate));
+                calendarGrid.appendChild(day);
+            }
+            
+            updateProgressBar();
+        }
+
+        prevBtn.addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+            renderCalendar();
+        });
+
+        nextBtn.addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+            renderCalendar();
+        });
+
+        resetBtn.addEventListener('click', resetProgressBar);
+        
+        renderCalendar();
+    </script>
+</body>
+</html>
+
